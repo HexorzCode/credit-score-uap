@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+export const maxDuration = 60;
+
 const ML_API_URL = (process.env.ML_API_URL ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
 const ML_API_KEY = process.env.ML_API_KEY ?? "";
 
@@ -17,7 +19,7 @@ export async function POST(req: Request) {
       method: "POST",
       headers,
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(50000),
     });
 
     const data = await res.json().catch(() => ({}));
