@@ -151,6 +151,6 @@ Buka dashboard di `http://localhost:3000`.
 
 ## 5. Live Demo Link
 
-- **Frontend Dashboard (Vercel):** _Belum di-deploy — jalankan lokal di `http://localhost:3000` atau isi URL Vercel setelah deploy._
-- **Backend ML API (Hugging Face Spaces / Docker):** _Belum di-deploy — jalankan lokal di `http://127.0.0.1:8000` atau isi URL backend setelah deploy._
-- **GitHub Repository:** _Tambahkan URL repository GitHub Anda di sini._
+- **Frontend Dashboard (Vercel):** https://credit-score-uap.vercel.app
+- **Backend ML API (Vercel Container + Swagger Docs):** https://credit-score-uap-api.vercel.app/docs
+- **GitHub Repository:** https://github.com/HexorzCode/credit-score-uap
