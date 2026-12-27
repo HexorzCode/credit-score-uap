@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #060608;
+  color: #f4f4f5;
+}
+
+/* Subtle diagonal hatch for inactive/low-intensity heatmap tiles */
+.hatch-tile {
+  background-color: #1c1c23;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.04) 0px,
+    rgba(255, 255, 255, 0.04) 2px,
+    transparent 2px,
+    transparent 6px
+  );
+}
+
+/* Radiant violet glow effects */
+.violet-glow {
+  box-shadow: 0 0 32px -6px rgba(139, 92, 246, 0.45);
+}
+
+.violet-btn {
+  background: linear-gradient(135deg, #7c4dff 0%, #9b6dff 100%);
+  box-shadow: 0 4px 20px -4px rgba(139, 92, 246, 0.55);
+}
+
+.violet-btn:hover {
+  background: linear-gradient(135deg, #6d3dff 0%, #8f5cff 100%);
+}
+
+/* Dark sleek scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0a0e;
+}
+::-webkit-scrollbar-thumb {
+  background: #272732;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3b3b4b;
+}

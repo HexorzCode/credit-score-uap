@@ -1,0 +1,28 @@
+# Python & PDM
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Data & Environment
+data/
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Frontend (Next.js)
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# Local course module PDF
+24330a71bef56dd78b8821ffb902dfbf11200module.pdf
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

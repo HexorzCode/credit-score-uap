@@ -1,0 +1,24 @@
+[project]
+name = "credit-score-uap"
+version = "0.1.0"
+description = "Klasifikasi Kategori Skor Kredit Nasabah Menggunakan MLP, TabNet, dan XGBoost"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "numpy>=1.26,<3.0",
+    "pandas>=2.2,<4.0",
+    "scikit-learn>=1.5,<2.0",
+    "xgboost>=2.1,<4.0",
+    "torch>=2.2,<3.0",
+    "pytorch-tabnet>=4.1,<5.0",
+    "joblib>=1.4,<2.0",
+    "shap>=0.45,<1.0",
+    "matplotlib>=3.8,<4.0",
+    "seaborn>=0.13,<1.0",
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.30,<1.0",
+    "pydantic>=2.7,<3.0",
+    "kagglehub>=0.3,<1.0",
+]
+
+[tool.pdm]
+distribution = false
