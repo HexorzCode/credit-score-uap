@@ -185,3 +185,14 @@ export interface HealthPayload {
   offline?: boolean;
   error?: string;
 }
+
+export interface DatasetPageResponse {
+  total_rows: number;
+  filtered_rows: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  columns: string[];
+  rows: Record<string, string | number>[];
+  source?: "live" | "fallback";
+}

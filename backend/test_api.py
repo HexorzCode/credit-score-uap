@@ -112,6 +112,22 @@ def main() -> None:
         assert code == 200, f"/predict-batch failed: {code} {batch}"
         assert batch["summary"]["total"] == 3
         print(f"[OK] POST /predict-batch -> summary={batch['summary']}")
+
+        # 6. /dataset (full 100k pagination + filter)
+        code, ds = http_json("GET", "/dataset?page=1&page_size=25")
+        assert code == 200, f"/dataset failed: {code} {ds}"
+        assert ds["total_rows"] == 100000 and len(ds["rows"]) == 25
+        print(
+            f"[OK] GET /dataset p1 -> total={ds['total_rows']} pages={ds['total_pages']} cols={len(ds['columns'])}"
+        )
+
+        code, dsg = http_json("GET", "/dataset?credit_score=Good&page=2&page_size=10")
+        assert code == 200, f"/dataset filter failed: {code} {dsg}"
+        assert dsg["filtered_rows"] == 17828
+        assert all(row["Credit_Score"] == "Good" for row in dsg["rows"])
+        print(
+            f"[OK] GET /dataset [Good, p2] -> filtered={dsg['filtered_rows']} rows={len(dsg['rows'])}"
+        )
         print("ALL FASTAPI TESTS PASSED.")
     finally:
         proc.terminate()

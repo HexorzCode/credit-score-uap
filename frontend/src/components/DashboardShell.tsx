@@ -10,6 +10,7 @@ import {
   User,
 } from "lucide-react";
 import BatchTab from "@/components/BatchTab";
+import DatasetExplorerModal from "@/components/DatasetExplorerModal";
 import EvaluationTab from "@/components/EvaluationTab";
 import OverviewTab from "@/components/OverviewTab";
 import PredictTab from "@/components/PredictTab";
@@ -58,6 +59,7 @@ export default function DashboardShell() {
     staticMetrics.categories_map
   );
   const [health, setHealth] = useState<HealthPayload>({ status: "checking" });
+  const [datasetModalOpen, setDatasetModalOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -199,9 +201,14 @@ export default function DashboardShell() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="rounded-full border border-white/[0.08] bg-[#111114] px-3.5 py-2 text-[11px] font-medium text-zinc-400">
-              Kaggle · GroupSplit 70/15/15
-            </span>
+            <button
+              type="button"
+              onClick={() => setDatasetModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#111114] px-3.5 py-2 text-[11px] font-medium text-zinc-300 transition hover:border-violet-400/50 hover:bg-violet-500/10 hover:text-white cursor-pointer"
+            >
+              Kaggle · 100k Data
+              <ArrowUpRight className="h-3.5 w-3.5 text-violet-400" />
+            </button>
             {activeTab !== "predict" && (
               <button
                 type="button"
@@ -218,7 +225,11 @@ export default function DashboardShell() {
         {/* Main Content */}
         <main>
           {activeTab === "overview" && (
-            <OverviewTab metrics={metrics} onNavigate={(t) => setActiveTab(t)} />
+            <OverviewTab
+              metrics={metrics}
+              onNavigate={(t) => setActiveTab(t)}
+              onOpenDataset={() => setDatasetModalOpen(true)}
+            />
           )}
           {activeTab === "predict" && (
             <PredictTab
@@ -247,6 +258,11 @@ export default function DashboardShell() {
           </p>
         </footer>
       </div>
+
+      <DatasetExplorerModal
+        open={datasetModalOpen}
+        onClose={() => setDatasetModalOpen(false)}
+      />
     </div>
   );
 }

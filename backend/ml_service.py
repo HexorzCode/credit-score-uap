@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 import time
 from collections import Counter
@@ -11,6 +12,7 @@ from typing import Any
 
 import joblib
 import numpy as np
+import pandas as pd
 import shap
 from pytorch_tabnet.tab_model import TabNetClassifier
 from xgboost import XGBClassifier
@@ -187,6 +189,8 @@ class CreditMLService:
         self.shap_explainer: shap.TreeExplainer | None = None
         self.metrics: dict[str, Any] = {}
         self.presets: dict[str, Any] = {}
+        self.dataset_df: pd.DataFrame | None = None
+        self.dataset_columns: list[str] = []
 
     def load(self, artifacts_dir: Path) -> None:
         self.artifacts_dir = artifacts_dir
@@ -402,6 +406,78 @@ class CreditMLService:
                 "distribution": distribution,
                 "unanimous_count": unanimous_count,
             },
+        }
+
+    def _load_dataset_df(self) -> pd.DataFrame:
+        if self.dataset_df is not None:
+            return self.dataset_df
+        gz_path = (
+            (self.artifacts_dir / "dataset_100k.csv.gz")
+            if self.artifacts_dir is not None
+            else (ROOT_DIR / "artifacts" / "dataset_100k.csv.gz")
+        )
+        csv_fallback = ROOT_DIR / "data" / "train.csv"
+        source = gz_path if gz_path.exists() else csv_fallback
+        if not source.exists():
+            raise FileNotFoundError("Dataset file not found (dataset_100k.csv.gz or data/train.csv).")
+        df = pd.read_csv(source, dtype=str, keep_default_na=False)
+        df.insert(0, "Row_No", range(1, len(df) + 1))
+        self.dataset_df = df
+        self.dataset_columns = list(df.columns)
+        return df
+
+    def get_dataset_page(
+        self,
+        page: int = 1,
+        page_size: int = 25,
+        credit_score: str | None = None,
+        search: str | None = None,
+    ) -> dict[str, Any]:
+        df = self._load_dataset_df()
+        total_rows = int(len(df))
+        filtered = df
+
+        if credit_score and credit_score in {"Poor", "Standard", "Good"}:
+            filtered = filtered[filtered["Credit_Score"] == credit_score]
+
+        if search and search.strip():
+            q = search.strip().lower()
+            search_cols = [
+                c
+                for c in (
+                    "Customer_ID",
+                    "Name",
+                    "Occupation",
+                    "Month",
+                    "Credit_Mix",
+                    "Type_of_Loan",
+                    "Credit_Score",
+                    "Payment_Behaviour",
+                )
+                if c in filtered.columns
+            ]
+            mask = pd.Series(False, index=filtered.index)
+            for col in search_cols:
+                mask = mask | filtered[col].str.lower().str.contains(q, regex=False)
+            filtered = filtered[mask]
+
+        filtered_rows = int(len(filtered))
+        size = max(10, min(100, int(page_size)))
+        total_pages = max(1, int(math.ceil(filtered_rows / size)))
+        safe_page = max(1, min(total_pages, int(page)))
+
+        start = (safe_page - 1) * size
+        end = start + size
+        rows = filtered.iloc[start:end].to_dict(orient="records")
+
+        return {
+            "total_rows": total_rows,
+            "filtered_rows": filtered_rows,
+            "page": safe_page,
+            "page_size": size,
+            "total_pages": total_pages,
+            "columns": self.dataset_columns,
+            "rows": rows,
         }
 
 

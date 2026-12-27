@@ -28,11 +28,12 @@ import type { MetricsPayload, ModelKey } from "@/types/credit";
 interface OverviewTabProps {
   metrics: MetricsPayload;
   onNavigate: (tab: "predict" | "evaluation" | "batch") => void;
+  onOpenDataset: () => void;
 }
 
 const MODEL_KEYS: ModelKey[] = ["tabnet", "mlp", "xgboost"];
 
-export default function OverviewTab({ metrics, onNavigate }: OverviewTabProps) {
+export default function OverviewTab({ metrics, onNavigate, onOpenDataset }: OverviewTabProps) {
   const [curveModel, setCurveModel] = useState<ModelKey>("tabnet");
   const [gaugeMetric, setGaugeMetric] = useState<"auc" | "tabnet" | "xgboost" | "mlp">("auc");
 
@@ -170,18 +171,26 @@ export default function OverviewTab({ metrics, onNavigate }: OverviewTabProps) {
               </div>
             </BentoCard>
 
-            <BentoCard onAction={() => onNavigate("predict")} actionLabel="Coba simulasi prediksi">
+            <BentoCard onAction={onOpenDataset} actionLabel="Lihat seluruh 100.000 data">
               <div className="flex items-center gap-2 text-xs text-zinc-400">
                 <Database className="h-3.5 w-3.5 text-zinc-500" />
                 Total Dataset Rows
               </div>
               <div className="mt-5 flex flex-wrap items-center gap-3">
-                <span className="text-4xl font-semibold tracking-tight text-white">
+                <button
+                  type="button"
+                  onClick={onOpenDataset}
+                  className="text-left text-4xl font-semibold tracking-tight text-white transition hover:text-violet-300 cursor-pointer"
+                >
                   {(totalRows / 1000).toFixed(0)}.0k
-                </span>
-                <span className="inline-flex items-center rounded-full bg-[#F95738] px-2.5 py-0.5 text-[11px] font-bold text-white">
-                  {metrics.dataset.transformed_features} fitur
-                </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenDataset}
+                  className="inline-flex items-center rounded-full bg-[#F95738] px-2.5 py-0.5 text-[11px] font-bold text-white transition hover:brightness-110 cursor-pointer"
+                >
+                  Lihat Data ↗
+                </button>
               </div>
             </BentoCard>
           </div>

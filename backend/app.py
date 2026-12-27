@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.ml_service import ml_service
@@ -96,3 +96,21 @@ def predict(payload: CustomerFeatures) -> dict[str, Any]:
 def predict_batch(payload: BatchPredictRequest) -> dict[str, Any]:
     records = [item.model_dump() for item in payload.records]
     return ml_service.predict_batch(records)
+
+
+@app.get("/dataset")
+def get_dataset(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=10, le=100),
+    credit_score: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+) -> dict[str, Any]:
+    try:
+        return ml_service.get_dataset_page(
+            page=page,
+            page_size=page_size,
+            credit_score=credit_score,
+            search=search,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
