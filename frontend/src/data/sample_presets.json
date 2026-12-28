@@ -3,32 +3,32 @@
     "label": "Poor",
     "description": "Nasabah berisiko tinggi dengan keterlambatan pembayaran dan rasio utang tinggi.",
     "features": {
-      "Age": 35,
-      "Annual_Income": 39755.36,
-      "Monthly_Inhand_Salary": 3188.95,
-      "Num_Bank_Accounts": 9,
-      "Num_Credit_Card": 10,
-      "Interest_Rate": 27,
-      "Num_of_Loan": 9,
-      "Delay_from_due_date": 49,
-      "Num_of_Delayed_Payment": 24,
-      "Changed_Credit_Limit": 4.05,
-      "Num_Credit_Inquiries": 11,
-      "Outstanding_Debt": 1721.47,
-      "Credit_Utilization_Ratio": 30.6,
-      "Credit_History_Months": 110,
-      "Total_EMI_per_month": 154.23,
-      "Amount_invested_monthly": 150.24,
-      "Monthly_Balance": 294.42,
+      "Age": 38,
+      "Annual_Income": 57818.72,
+      "Monthly_Inhand_Salary": 4864.23,
+      "Num_Bank_Accounts": 7,
+      "Num_Credit_Card": 7,
+      "Interest_Rate": 21,
+      "Num_of_Loan": 2,
+      "Delay_from_due_date": 57,
+      "Num_of_Delayed_Payment": 16,
+      "Changed_Credit_Limit": 4.09,
+      "Num_Credit_Inquiries": 12,
+      "Outstanding_Debt": 2348.77,
+      "Credit_Utilization_Ratio": 27.27,
+      "Credit_History_Months": 169,
+      "Total_EMI_per_month": 73.71,
+      "Amount_invested_monthly": 313.72,
+      "Monthly_Balance": 388.99,
       "Credit_Mix": "Bad",
-      "Occupation": "Entrepreneur",
+      "Occupation": "Developer",
       "Payment_of_Min_Amount": "Yes",
-      "Payment_Behaviour": "Low_spent_Medium_value_payments"
+      "Payment_Behaviour": "Low_spent_Small_value_payments"
     },
     "expected_confidences": {
-      "mlp": 0.8977,
-      "tabnet": 0.8655,
-      "xgboost": 0.8813
+      "mlp": 0.8536,
+      "tabnet": 0.8544,
+      "xgboost": 0.8888
     }
   },
   "Standard": {
@@ -47,20 +47,20 @@
       "Changed_Credit_Limit": 11.82,
       "Num_Credit_Inquiries": 0,
       "Outstanding_Debt": 768.36,
-      "Credit_Utilization_Ratio": 36.85,
-      "Credit_History_Months": 348,
+      "Credit_Utilization_Ratio": 39.6,
+      "Credit_History_Months": 351,
       "Total_EMI_per_month": 28.01,
-      "Amount_invested_monthly": 169.03,
-      "Monthly_Balance": 573.51,
+      "Amount_invested_monthly": 77.26,
+      "Monthly_Balance": 655.28,
       "Credit_Mix": "Standard",
       "Occupation": "Architect",
       "Payment_of_Min_Amount": "Yes",
-      "Payment_Behaviour": "High_spent_Medium_value_payments"
+      "Payment_Behaviour": "High_spent_Large_value_payments"
     },
     "expected_confidences": {
-      "mlp": 0.9507,
-      "tabnet": 0.9425,
-      "xgboost": 0.9505
+      "mlp": 0.9044,
+      "tabnet": 0.9414,
+      "xgboost": 0.9439
     }
   },
   "Good": {
@@ -76,23 +76,23 @@
       "Num_of_Loan": 0,
       "Delay_from_due_date": 3,
       "Num_of_Delayed_Payment": 7,
-      "Changed_Credit_Limit": 11.82,
+      "Changed_Credit_Limit": 10.82,
       "Num_Credit_Inquiries": 2,
       "Outstanding_Debt": 341.02,
-      "Credit_Utilization_Ratio": 37.94,
-      "Credit_History_Months": 314,
+      "Credit_Utilization_Ratio": 37.62,
+      "Credit_History_Months": 313,
       "Total_EMI_per_month": 411.92,
-      "Amount_invested_monthly": 149.59,
-      "Monthly_Balance": 640.77,
+      "Amount_invested_monthly": 160.57,
+      "Monthly_Balance": 629.78,
       "Credit_Mix": "Good",
       "Occupation": "Manager",
       "Payment_of_Min_Amount": "No",
       "Payment_Behaviour": "High_spent_Medium_value_payments"
     },
     "expected_confidences": {
-      "mlp": 0.9087,
-      "tabnet": 0.903,
-      "xgboost": 0.8919
+      "mlp": 0.8786,
+      "tabnet": 0.8369,
+      "xgboost": 0.9054
     }
   }
 }

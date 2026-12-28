@@ -103,36 +103,36 @@ Buka dashboard di `http://localhost:3000`.
 ## 3. Model Description
 
 1. **MLP — Multi-Layer Perceptron (`PyTorch`)**
-   - Arsitektur *Feedforward Neural Network*: `Input(48) → Linear(256) + BatchNorm + SiLU + Dropout(0.25) → Linear(128) + BatchNorm + SiLU + Dropout(0.20) → Linear(64) + BatchNorm + SiLU + Dropout(0.15) → Output(3)`.
-   - Dilatih dengan optimizer `AdamW`, *mild inverse-frequency class weighting* (meredam ketimpangan kelas minoritas `Good`), `ReduceLROnPlateau`, gradient clipping, dan *early stopping*.
+   - Arsitektur *Feedforward Neural Network* ter-regularisasi: `Input(48) → Linear(128) + BatchNorm + SiLU + Dropout(0.35) → Linear(64) + BatchNorm + SiLU + Dropout(0.30) → Linear(32) + BatchNorm + SiLU + Dropout(0.20) → Output(3)`.
+   - Anti-overfitting: *Gaussian input noise* (`0.03`), *label smoothing* (`0.04`), `AdamW(lr=8e-4, weight_decay=2e-2)`, *mild inverse-frequency class weighting*, `ReduceLROnPlateau`, gradient clipping, dan *early stopping* (`patience=5`).
 
 2. **TabNet (`pytorch-tabnet`)**
-   - Arsitektur Deep Learning khusus data tabular yang menggunakan mekanisme **sequential sparse attention (`entmax`)** untuk memilih fitur terpenting di setiap langkah keputusan (*decision step*).
-   - Konfigurasi utama: `n_d=24, n_a=24, n_steps=4, gamma=1.5, lambda_sparse=1e-4`, `StepLR`, dan *early stopping*.
+   - Arsitektur Deep Learning khusus data tabular dengan mekanisme **sequential sparse attention (`entmax`)** untuk memilih fitur terpenting di setiap langkah keputusan (*decision step*).
+   - Konfigurasi ter-regularisasi: `n_d=16, n_a=16, n_steps=3, gamma=1.3, n_independent=1, n_shared=2, lambda_sparse=1e-3, weight_decay=1e-3`, `CosineAnnealingLR`, dan *early stopping* pada **`val_logloss`**.
    - Keunggulan utama: mendukung **interpretabilitas lokal langsung** melalui `tabnet.explain(X)`.
 
 3. **XGBoost (`XGBClassifier`)**
    - Metode *Gradient Boosted Decision Trees* dengan `tree_method="hist"` untuk efisiensi tinggi pada dataset besar.
-   - Konfigurasi utama: `max_depth=7, learning_rate=0.05, subsample=0.8, colsample_bytree=0.8, reg_alpha=0.1, reg_lambda=1.5, early_stopping_rounds=30`.
+   - Konfigurasi anti-overfitting: `max_depth=4, min_child_weight=35, gamma=0.4, learning_rate=0.03, subsample=0.70, colsample_bytree=0.65, colsample_bylevel=0.75, reg_alpha=2.0, reg_lambda=10.0, early_stopping_rounds=25`.
    - Dipadukan dengan **`SHAP TreeExplainer`** untuk menghasilkan atribusi fitur eksak pada setiap prediksi maupun secara global.
 
 ---
 
 ## 4. Results and Analysis
 
-### Tabel Perbandingan Performa (Test Set — 15.000 Baris / 1.875 Nasabah Baru)
+### Tabel Perbandingan Performa & Anti-Overfitting (Test Set — 15.000 Baris / 1.875 Nasabah Baru)
 
-| Model | Accuracy | Macro F1 | Weighted F1 | Macro Precision | Macro Recall | ROC-AUC (OvR) | Training Time | Inference / Sampel |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **MLP (PyTorch)** | `0.6903` | `0.6847` | `0.6928` | `0.6733` | **`0.7243`** | `0.8492` | `17.5 s` | **`0.009 ms`** |
-| **TabNet** | **`0.7078`** | **`0.6905`** | **`0.7092`** | **`0.6879`** | `0.6999` | `0.8484` | `45.3 s` | `0.084 ms` |
-| **XGBoost** | `0.7049` | `0.6865` | `0.7061` | `0.6826` | `0.6925` | **`0.8534`** | **`2.5 s`** | `0.016 ms` |
+| Model | Train Acc | Test Acc | Acc Gap | Loss Gap | Macro F1 | Weighted F1 | ROC-AUC (OvR) | Training Time | Inference / Sampel |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **MLP (PyTorch)** | `0.6918` | `0.6863` | `+0.0056` | **`-0.0138`** | `0.6804` | `0.6890` | `0.8504` | `15.2 s` | **`0.013 ms`** |
+| **TabNet** | `0.7083` | `0.7061` | **`+0.0022`** | `+0.0086` | `0.6794` | `0.7043` | `0.8533` | `43.5 s` | `0.051 ms` |
+| **XGBoost** | `0.7374` | **`0.7079`** | `+0.0296` | `+0.0389` | **`0.6908`** | **`0.7091`** | **`0.8540`** | **`4.8 s`** | `0.023 ms` |
 
-### Analisis Utama
-- **TabNet unggul pada Accuracy (`70,78%`) dan Macro F1 (`0,6905`)**, menunjukkan bahwa seleksi fitur berbasis *sparse attention* efektif menangkap pola interaksi finansial pada nasabah baru.
-- **XGBoost memiliki ROC-AUC (OvR) tertinggi (`0,8534`) dan waktu training tercepat (`2,5 detik` — ~18× lebih cepat dari TabNet)**, menjadikannya pilihan sangat kuat untuk pemeringkatan probabilitas risiko dan retraining berkala.
-- **MLP menghasilkan Macro Recall tertinggi (`0,7243`) dan latensi inferensi tercepat (`0,009 ms/sampel`)** berkat pembobotan kelas ringan, sehingga lebih sensitif menangkap kelas minoritas (`Good`), walau presisinya pada kelas `Good` lebih rendah dibanding TabNet dan XGBoost.
-- **Mengapa akurasi berada di ~70–71%?** Dataset ini dievaluasi menggunakan **`GroupShuffleSplit` per `Customer_ID`**. Banyak eksperimen lain yang memakai *random split* mendapatkan akurasi semu tinggi (80%+) karena rekaman bulan berbeda dari nasabah yang sama bocor ke data uji. Evaluasi bebas kebocoran ini merepresentasikan performa sebenarnya pada nasabah baru.
+### Analisis Utama & Bukti Bebas Overfitting
+- **XGBoost unggul di seluruh metrik utama (Accuracy `70,79%`, Macro F1 `0,6908`, Weighted F1 `0,7091`, ROC-AUC `0,8540`)** dengan waktu training tercepat (`4,8 detik`). Setelah regularisasi (`max_depth=4`, `min_child_weight=35`, L1/L2 kuat), **loss gap turun 72%** dari `+0.1417` menjadi **`+0.0389`**.
+- **TabNet memiliki generalisasi paling rapat (selisih akurasi train vs test hanya `+0,22%` dan loss gap `+0,0086`)**, serta ROC-AUC naik dari `0,8484` menjadi **`0,8533`**.
+- **MLP menghasilkan Macro Recall tertinggi (`0,7213`) dan inferensi tercepat (`0,013 ms/sampel`)** dengan selisih akurasi train vs test hanya **`+0,56%`** (loss gap `-0,0138` karena dropout & Gaussian input noise aktif saat training dan nonaktif saat evaluasi).
+- **Mengapa akurasi berada di ~69–71%?** Dataset ini dievaluasi menggunakan **`GroupShuffleSplit` per `Customer_ID`**. Banyak eksperimen lain yang memakai *random split* mendapatkan akurasi semu tinggi (80%+) karena rekaman bulan berbeda dari nasabah yang sama bocor ke data uji. Evaluasi bebas kebocoran ini merepresentasikan performa sebenarnya pada nasabah baru.
 - **Fitur Paling Berpengaruh (XAI):** Baik **Global SHAP (XGBoost)** maupun **TabNet Attention** secara konsisten menempatkan `Credit_Mix`, `Outstanding_Debt`, `Interest_Rate`, `Payment_of_Min_Amount`, dan `Delay_from_due_date` sebagai penentu utama kategori skor kredit.
 
 ### Visualisasi Evaluasi

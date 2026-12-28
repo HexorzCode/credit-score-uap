@@ -96,19 +96,21 @@ export default function EvaluationTab({ metrics }: EvaluationTabProps) {
       {/* KPI Highlights */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <BentoCard>
-          <div className="flex items-center justify-between text-xs text-violet-300">
-            <span className="font-semibold uppercase tracking-wider">Best Macro F1</span>
+          <div className="flex items-center justify-between text-xs text-lime-300">
+            <span className="font-semibold uppercase tracking-wider">Best Overall</span>
             <Award className="h-4 w-4" />
           </div>
-          <p className="mt-3 text-3xl font-semibold text-white">TabNet</p>
+          <p className="mt-3 text-3xl font-semibold text-white">
+            {MODEL_META[metrics.best_model].short}
+          </p>
           <p className="mt-1 text-xs text-zinc-400">
-            Acc {formatPercent(metrics.models.tabnet.accuracy, 2)} · F1{" "}
-            {metrics.models.tabnet.macro_f1.toFixed(4)}
+            Acc {formatPercent(metrics.models[metrics.best_model].accuracy, 2)} · F1{" "}
+            {metrics.models[metrics.best_model].macro_f1.toFixed(4)}
           </p>
         </BentoCard>
 
         <BentoCard>
-          <div className="flex items-center justify-between text-xs text-lime-300">
+          <div className="flex items-center justify-between text-xs text-violet-300">
             <span className="font-semibold uppercase tracking-wider">Best ROC-AUC</span>
             <Gauge className="h-4 w-4" />
           </div>

@@ -96,19 +96,27 @@ export default function OverviewTab({ metrics, onNavigate, onOpenDataset }: Over
     },
   }[gaugeMetric];
 
+  const bestKey = metrics.best_model;
+  const bestMetrics = metrics.models[bestKey];
+  const bestLabel = MODEL_META[bestKey].short;
+  const speedRatio = Math.max(
+    1,
+    Math.round(metrics.models.tabnet.training_time_sec / Math.max(metrics.models.xgboost.training_time_sec, 0.1))
+  );
+
   const topShap = metrics.xai.shap_global_base.slice(0, 2);
   const insightSlides: InsightSlide[] = [
     {
       badge: "Model Insights",
-      before: "TabNet mencapai akurasi",
-      highlight: formatPercent(metrics.models.tabnet.accuracy, 1),
-      after: "dengan Macro F1 tertinggi pada 1.875 nasabah baru tanpa kebocoran data.",
+      before: `${bestLabel} mencapai akurasi`,
+      highlight: formatPercent(bestMetrics.accuracy, 1),
+      after: `dengan Macro F1 tertinggi (${bestMetrics.macro_f1.toFixed(3)}) tanpa overfitting.`,
     },
     {
       badge: "Speed & AUC",
       before: "XGBoost meraih ROC-AUC",
       highlight: metrics.models.xgboost.roc_auc_ovr.toFixed(3),
-      after: `dan selesai dilatih hanya dalam ${metrics.models.xgboost.training_time_sec.toFixed(1)} detik (18x lebih cepat dari TabNet).`,
+      after: `dan selesai dilatih hanya dalam ${metrics.models.xgboost.training_time_sec.toFixed(1)} detik (~${speedRatio}x lebih cepat dari TabNet).`,
     },
     {
       badge: "XAI Discovery",
@@ -117,16 +125,16 @@ export default function OverviewTab({ metrics, onNavigate, onOpenDataset }: Over
       after: `diikuti oleh ${formatFeatureName(topShap[1]?.feature ?? "Outstanding_Debt")} di SHAP & TabNet.`,
     },
     {
-      badge: "Anti-Leakage",
-      before: "Evaluasi memakai GroupSplit dengan",
-      highlight: "0%",
-      after: "kebocoran Customer_ID antara data latih, validasi, dan uji.",
+      badge: "Anti-Overfit & Leak",
+      before: "GroupSplit + regularisasi kuat: gap akurasi TabNet hanya",
+      highlight: "0.2%",
+      after: "dan MLP hanya 0.6% pada 1.875 nasabah baru.",
     },
   ];
 
   // Build 7x5 heatmap tiles from top global feature importances (SHAP & TabNet)
   const shapTop7 = metrics.xai.shap_global_base.slice(0, 6);
-  const cmTabnet = metrics.models.tabnet.confusion_matrix;
+  const cmBest = bestMetrics.confusion_matrix;
 
   // Compact proportional shares for heatmap footer
   const poorPct = Math.round(((metrics.dataset.target_distribution.Poor ?? 0) / totalRows) * 100);
@@ -148,10 +156,10 @@ export default function OverviewTab({ metrics, onNavigate, onOpenDataset }: Over
               </div>
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <span className="text-4xl font-semibold tracking-tight text-white">
-                  {formatPercent(metrics.models.tabnet.accuracy, 1)}
+                  {formatPercent(bestMetrics.accuracy, 1)}
                 </span>
                 <span className="inline-flex items-center rounded-full bg-[#A3E635] px-2.5 py-0.5 text-[11px] font-bold text-zinc-950">
-                  ▲ TabNet
+                  ▲ {bestLabel}
                 </span>
               </div>
             </BentoCard>
@@ -267,17 +275,15 @@ export default function OverviewTab({ metrics, onNavigate, onOpenDataset }: Over
                   <h3 className="text-sm font-semibold text-white">AI-derived Comparison</h3>
                   <div className="mt-4 grid grid-cols-2 gap-5">
                     <EqualizerMetricBars
-                      value={metrics.models.tabnet.macro_f1 * 100}
-                      displayValue={String(Math.round(metrics.models.tabnet.macro_f1 * 100))}
-                      label="TabNet F1"
+                      value={bestMetrics.macro_f1 * 100}
+                      displayValue={String(Math.round(bestMetrics.macro_f1 * 100))}
+                      label={`${bestLabel} F1`}
                       tone="lime"
                       totalBars={10}
                     />
                     <EqualizerMetricBars
-                      value={
-                        (1 - metrics.models.tabnet.accuracy) * 100
-                      }
-                      displayValue={String(Math.round((1 - metrics.models.tabnet.accuracy) * 100))}
+                      value={(1 - bestMetrics.accuracy) * 100}
+                      displayValue={String(Math.round((1 - bestMetrics.accuracy) * 100))}
                       label="Error Rate (%)"
                       tone="coral"
                       totalBars={10}
@@ -301,7 +307,7 @@ export default function OverviewTab({ metrics, onNavigate, onOpenDataset }: Over
           <div>
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-white">Confusion Heatmap</h3>
-              <span className="text-[11px] font-medium text-violet-300">TabNet</span>
+              <span className="text-[11px] font-medium text-violet-300">{bestLabel}</span>
             </div>
 
             <div className="mt-2.5 flex items-center gap-3 text-[10px] text-zinc-500">
@@ -325,7 +331,7 @@ export default function OverviewTab({ metrics, onNavigate, onOpenDataset }: Over
                     {c.slice(0, 3)}
                   </div>
                 ))}
-                {cmTabnet.map((row, rIdx) => {
+                {cmBest.map((row, rIdx) => {
                   const rowSum = row.reduce((a, b) => a + b, 0) || 1;
                   return (
                     <div key={rIdx} className="contents">

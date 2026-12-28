@@ -524,9 +524,9 @@ def main() -> None:
     np.save(ARTIFACTS_DIR / "shap_background.npy", X_train[bg_indices])
 
     # ---------------------------------------------------------
-    # MODEL 1: MLP (PyTorch)
+    # MODEL 1: MLP (PyTorch — Regularized)
     # ---------------------------------------------------------
-    print("\n[4/7] Training Model 1: MLP (PyTorch)...")
+    print("\n[4/7] Training Model 1: MLP (PyTorch, regularized 128-64-32)...")
     t0 = time.perf_counter()
     mlp_model, mlp_history = train_mlp(
         X_train,
@@ -535,10 +535,14 @@ def main() -> None:
         y_val,
         num_classes=len(CLASS_NAMES),
         batch_size=512,
-        max_epochs=50,
-        patience=8,
-        lr=1e-3,
-        weight_decay=1e-4,
+        max_epochs=45,
+        patience=5,
+        lr=8e-4,
+        weight_decay=2e-2,
+        label_smoothing=0.04,
+        input_noise=0.03,
+        hidden_dims=(128, 64, 32),
+        dropouts=(0.35, 0.30, 0.20),
         seed=SEED,
         device=device,
     )
@@ -548,30 +552,41 @@ def main() -> None:
     t_inf = time.perf_counter()
     _ = predict_proba_mlp(mlp_model, X_test[:100], batch_size=100, device="cpu")
     mlp_inf_ms = (time.perf_counter() - t_inf) * 1000.0 / 100.0
+    probs_mlp_train = predict_proba_mlp(mlp_model, X_train, device="cpu")
+    probs_mlp_val = predict_proba_mlp(mlp_model, X_val, device="cpu")
     probs_mlp = predict_proba_mlp(mlp_model, X_test, device="cpu")
     mlp_metrics = evaluate_predictions(y_test, probs_mlp, mlp_train_time, mlp_inf_ms)
+    mlp_metrics["train_accuracy"] = float((np.argmax(probs_mlp_train, axis=1) == y_train).mean())
+    mlp_metrics["val_accuracy"] = float((np.argmax(probs_mlp_val, axis=1) == y_val).mean())
+    mlp_metrics["acc_gap"] = float(mlp_metrics["train_accuracy"] - mlp_metrics["accuracy"])
+    best_mlp_idx = max(0, int(mlp_history.get("best_epoch", 1)) - 1)
+    mlp_metrics["best_loss_gap"] = float(
+        mlp_history["val_loss"][best_mlp_idx] - mlp_history["train_loss"][best_mlp_idx]
+    )
     print(
-        f"  -> MLP Test | Acc={mlp_metrics['accuracy']:.4f} | "
+        f"  -> MLP Test | Acc={mlp_metrics['accuracy']:.4f} (tr={mlp_metrics['train_accuracy']:.4f}, gap={mlp_metrics['acc_gap']:+.4f}) | "
         f"Macro F1={mlp_metrics['macro_f1']:.4f} | ROC-AUC={mlp_metrics['roc_auc_ovr']:.4f} | "
-        f"Time={mlp_train_time:.1f}s"
+        f"loss_gap={mlp_metrics['best_loss_gap']:+.4f} | Time={mlp_train_time:.1f}s"
     )
 
     # ---------------------------------------------------------
-    # MODEL 2: TabNet
+    # MODEL 2: TabNet (Regularized + early stop on val_logloss)
     # ---------------------------------------------------------
-    print("\n[5/7] Training Model 2: TabNet (pytorch-tabnet)...")
+    print("\n[5/7] Training Model 2: TabNet (pytorch-tabnet, regularized)...")
     t0 = time.perf_counter()
     tabnet_model = TabNetClassifier(
-        n_d=24,
-        n_a=24,
-        n_steps=4,
-        gamma=1.5,
-        n_independent=2,
+        n_d=16,
+        n_a=16,
+        n_steps=3,
+        gamma=1.3,
+        n_independent=1,
         n_shared=2,
-        lambda_sparse=1e-4,
-        optimizer_params={"lr": 2e-2},
-        scheduler_params={"step_size": 10, "gamma": 0.85},
-        scheduler_fn=torch.optim.lr_scheduler.StepLR,
+        lambda_sparse=1e-3,
+        optimizer_params={"lr": 1.2e-2, "weight_decay": 1e-3},
+        scheduler_params={"T_max": 30, "eta_min": 1e-4},
+        scheduler_fn=torch.optim.lr_scheduler.CosineAnnealingLR,
+        momentum=0.02,
+        clip_value=2.0,
         mask_type="entmax",
         seed=SEED,
         verbose=1,
@@ -582,9 +597,9 @@ def main() -> None:
         y_train=y_train,
         eval_set=[(X_val, y_val)],
         eval_name=["val"],
-        eval_metric=["logloss", "accuracy"],
+        eval_metric=["accuracy", "logloss"],
         max_epochs=35,
-        patience=7,
+        patience=6,
         batch_size=1024,
         virtual_batch_size=128,
         num_workers=0,
@@ -603,33 +618,44 @@ def main() -> None:
     t_inf = time.perf_counter()
     _ = tabnet_model.predict_proba(X_test[:100])
     tabnet_inf_ms = (time.perf_counter() - t_inf) * 1000.0 / 100.0
+    probs_tabnet_train = np.asarray(tabnet_model.predict_proba(X_train), dtype=np.float32)
+    probs_tabnet_val = np.asarray(tabnet_model.predict_proba(X_val), dtype=np.float32)
     probs_tabnet = np.asarray(tabnet_model.predict_proba(X_test), dtype=np.float32)
     tabnet_metrics = evaluate_predictions(y_test, probs_tabnet, tabnet_train_time, tabnet_inf_ms)
+    tabnet_metrics["train_accuracy"] = float((np.argmax(probs_tabnet_train, axis=1) == y_train).mean())
+    tabnet_metrics["val_accuracy"] = float((np.argmax(probs_tabnet_val, axis=1) == y_val).mean())
+    tabnet_metrics["acc_gap"] = float(tabnet_metrics["train_accuracy"] - tabnet_metrics["accuracy"])
+    best_tab_idx = int(np.argmin(tabnet_history["val_logloss"]))
+    tabnet_metrics["best_loss_gap"] = float(
+        tabnet_history["val_logloss"][best_tab_idx] - tabnet_history["loss"][best_tab_idx]
+    )
     print(
-        f"  -> TabNet Test | Acc={tabnet_metrics['accuracy']:.4f} | "
+        f"  -> TabNet Test | Acc={tabnet_metrics['accuracy']:.4f} (tr={tabnet_metrics['train_accuracy']:.4f}, gap={tabnet_metrics['acc_gap']:+.4f}) | "
         f"Macro F1={tabnet_metrics['macro_f1']:.4f} | ROC-AUC={tabnet_metrics['roc_auc_ovr']:.4f} | "
-        f"Time={tabnet_train_time:.1f}s"
+        f"loss_gap={tabnet_metrics['best_loss_gap']:+.4f} | Time={tabnet_train_time:.1f}s"
     )
 
     # ---------------------------------------------------------
-    # MODEL 3: XGBoost
+    # MODEL 3: XGBoost (Regularized against customer memorization)
     # ---------------------------------------------------------
-    print("\n[6/7] Training Model 3: XGBoost...")
+    print("\n[6/7] Training Model 3: XGBoost (regularized depth=4, min_child_weight=35)...")
     t0 = time.perf_counter()
     xgb_model = XGBClassifier(
         objective="multi:softprob",
         num_class=len(CLASS_NAMES),
-        n_estimators=600,
-        max_depth=7,
-        learning_rate=0.05,
-        subsample=0.8,
-        colsample_bytree=0.8,
-        min_child_weight=3,
-        reg_alpha=0.1,
-        reg_lambda=1.5,
+        n_estimators=800,
+        max_depth=4,
+        learning_rate=0.03,
+        subsample=0.70,
+        colsample_bytree=0.65,
+        colsample_bylevel=0.75,
+        min_child_weight=35,
+        gamma=0.4,
+        reg_alpha=2.0,
+        reg_lambda=10.0,
         tree_method="hist",
         eval_metric="mlogloss",
-        early_stopping_rounds=30,
+        early_stopping_rounds=25,
         random_state=SEED,
         n_jobs=-1,
     )
@@ -652,12 +678,22 @@ def main() -> None:
     t_inf = time.perf_counter()
     _ = xgb_model.predict_proba(X_test[:100])
     xgb_inf_ms = (time.perf_counter() - t_inf) * 1000.0 / 100.0
+    probs_xgb_train = np.asarray(xgb_model.predict_proba(X_train), dtype=np.float32)
+    probs_xgb_val = np.asarray(xgb_model.predict_proba(X_val), dtype=np.float32)
     probs_xgb = np.asarray(xgb_model.predict_proba(X_test), dtype=np.float32)
     xgb_metrics = evaluate_predictions(y_test, probs_xgb, xgb_train_time, xgb_inf_ms)
+    xgb_metrics["train_accuracy"] = float((np.argmax(probs_xgb_train, axis=1) == y_train).mean())
+    xgb_metrics["val_accuracy"] = float((np.argmax(probs_xgb_val, axis=1) == y_val).mean())
+    xgb_metrics["acc_gap"] = float(xgb_metrics["train_accuracy"] - xgb_metrics["accuracy"])
+    best_xgb_idx = int(xgb_history["best_iteration"])
+    xgb_metrics["best_loss_gap"] = float(
+        xgb_history["val_mlogloss"][min(best_xgb_idx, len(xgb_history["val_mlogloss"]) - 1)]
+        - xgb_history["train_mlogloss"][min(best_xgb_idx, len(xgb_history["train_mlogloss"]) - 1)]
+    )
     print(
-        f"  -> XGBoost Test | Acc={xgb_metrics['accuracy']:.4f} | "
+        f"  -> XGBoost Test | Acc={xgb_metrics['accuracy']:.4f} (tr={xgb_metrics['train_accuracy']:.4f}, gap={xgb_metrics['acc_gap']:+.4f}) | "
         f"Macro F1={xgb_metrics['macro_f1']:.4f} | ROC-AUC={xgb_metrics['roc_auc_ovr']:.4f} | "
-        f"Time={xgb_train_time:.1f}s (best_iter={xgb_history['best_iteration']})"
+        f"loss_gap={xgb_metrics['best_loss_gap']:+.4f} | Time={xgb_train_time:.1f}s (best_iter={xgb_history['best_iteration']})"
     )
 
     # ---------------------------------------------------------
@@ -791,18 +827,23 @@ def main() -> None:
     with open(ARTIFACTS_DIR / "metrics.json", "w", encoding="utf-8") as f:
         json.dump(to_native(payload), f, indent=2)
 
-    print("\n=== TRAINING COMPLETE — TEST SET SUMMARY ===")
-    print(f"{'Model':<16} {'Accuracy':>10} {'Macro F1':>10} {'Weighted F1':>12} {'ROC-AUC':>10} {'Time (s)':>10}")
-    print("-" * 72)
+    print("\n=== TRAINING COMPLETE — TEST SET & GENERALIZATION SUMMARY ===")
+    print(
+        f"{'Model':<16} {'TrainAcc':>9} {'TestAcc':>9} {'AccGap':>8} {'LossGap':>9} "
+        f"{'MacroF1':>9} {'ROC-AUC':>9} {'Time(s)':>8}"
+    )
+    print("-" * 86)
     for mkey in ["mlp", "tabnet", "xgboost"]:
         m = metrics_by_model[mkey]
         print(
             f"{MODEL_LABELS[mkey]:<16} "
-            f"{m['accuracy']:>10.4f} "
-            f"{m['macro_f1']:>10.4f} "
-            f"{m['weighted_f1']:>12.4f} "
-            f"{m['roc_auc_ovr']:>10.4f} "
-            f"{m['training_time_sec']:>10.1f}"
+            f"{m['train_accuracy']:>9.4f} "
+            f"{m['accuracy']:>9.4f} "
+            f"{m['acc_gap']:>+8.4f} "
+            f"{m['best_loss_gap']:>+9.4f} "
+            f"{m['macro_f1']:>9.4f} "
+            f"{m['roc_auc_ovr']:>9.4f} "
+            f"{m['training_time_sec']:>8.1f}"
         )
     print(f"\nBest model by Macro F1: {MODEL_LABELS[best_model_key]}")
     print(f"Artifacts saved to: {ARTIFACTS_DIR}")
